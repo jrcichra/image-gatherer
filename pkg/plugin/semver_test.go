@@ -64,7 +64,7 @@ func TestFindLatestVersion(t *testing.T) {
 func TestMatchesAnIgnoredRegex(t *testing.T) {
 	tests := []struct {
 		name     string
-		version  string
+		tag      string
 		regexCSV string
 		want     bool
 	}{
@@ -73,6 +73,10 @@ func TestMatchesAnIgnoredRegex(t *testing.T) {
 		{"no match", "1.0.0", `-rc\d+`, false},
 		{"matches one of multiple", "1.0.0-alpha", `-rc\d+,-alpha`, true},
 		{"matches none of multiple", "1.0.0", `-rc\d+,-alpha`, false},
+		// regexes match the raw tag, not the parsed semver string
+		{"matches v-prefixed tag", "v4.0.0", `^v4\.`, true},
+		{"v prefix is part of the tag", "v3.4.3", `^v4\.`, false},
+		{"bare major tag", "v4", `^v4$`, true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -80,8 +84,7 @@ func TestMatchesAnIgnoredRegex(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			v := semver.MustParse(tt.version)
-			if got := matchesAnIgnoredRegex(v, regexes); got != tt.want {
+			if got := matchesAnIgnoredRegex(tt.tag, regexes); got != tt.want {
 				t.Errorf("matchesAnIgnoredRegex() = %v, want %v", got, tt.want)
 			}
 		})

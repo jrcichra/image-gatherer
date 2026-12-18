@@ -38,9 +38,14 @@ func getIgnoreRegexes(regexStrings string) ([]*regexp.Regexp, error) {
 	return regexes, nil
 }
 
-func matchesAnIgnoredRegex(version semver.Version, regexes []*regexp.Regexp) bool {
+// matchesAnIgnoredRegex tests the regexes against the raw tag name (e.g.
+// "v4.0.0-rc.1"), not the parsed semver string: config authors think in
+// tags, and ParseTolerant's normalization (dropping the "v" prefix,
+// inserting the pre-release hyphen) would silently defeat anchored
+// patterns written against tag names.
+func matchesAnIgnoredRegex(tag string, regexes []*regexp.Regexp) bool {
 	for _, regex := range regexes {
-		if regex.MatchString(version.String()) {
+		if regex.MatchString(tag) {
 			return true
 		}
 	}
@@ -91,7 +96,7 @@ func (s *Semver) GetTag(ctx context.Context, container string, options map[strin
 	versions := make([]Version, 0, len(tags))
 	for _, tag := range tags {
 		v, err := semver.ParseTolerant(tag)
-		if err == nil && !matchesAnIgnoredRegex(v, ignoreRegexes) {
+		if err == nil && !matchesAnIgnoredRegex(tag, ignoreRegexes) {
 			versions = append(versions, Version{version: v, tag: tag})
 		}
 	}

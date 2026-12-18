@@ -41,7 +41,7 @@ output:
 
 | Option | Description |
 |---|---|
-| `ignore_regexes` | Comma-separated list of regexes. Tags whose semver string matches any regex are excluded. Example: `-rc\d+,-alpha` |
+| `ignore_regexes` | Comma-separated list of regexes. Tags matching any regex are excluded; regexes are matched against the raw tag name (e.g. `v4.0.0-rc.1`), not the parsed semver string. Example: `-rc\d+,-alpha` |
 
 ### Git input options
 
