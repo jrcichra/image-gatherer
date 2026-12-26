@@ -81,9 +81,7 @@ func run(ctx context.Context, c config.Config, concurrency int) error {
 	}
 
 	var wg sync.WaitGroup
-	// The git plugin holds a shallow clone in memory for the duration of its
-	// resolution, so unbounded concurrency scales the pod's peak memory with
-	// the container count rather than any single repo's size.
+	// Bounds how many registries and git servers are asked at once.
 	sem := make(chan struct{}, concurrency)
 	for name, entry := range c.Containers {
 		name, entry := name, entry
