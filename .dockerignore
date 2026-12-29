@@ -1,0 +1,6 @@
+.git
+.github
+.env
+image-gatherer
+output.yaml
+config.yaml
