@@ -75,8 +75,6 @@ plugin:
 | `password_env` | no | Env var name holding the HTTP password or token |
 | `ssh` | no | Set to `true` to use SSH key auth |
 | `ssh_key_path` | no | Path to SSH private key (default: `~/.ssh/id_rsa`) |
-| `commit_author_name` | no | Git commit author name (default: `Image Gatherer`) |
-| `commit_author_email` | no | Git commit author email (default: `imagegatherer@jrcichra.dev`) |
 
 ### File output options
 
@@ -124,8 +122,6 @@ output:
     filename: versions.yaml
     username_env: GIT_USER
     password_env: GIT_TOKEN
-    commit_author_name: "image-gatherer bot"
-    commit_author_email: "bot@myorg.com"
 ```
 
 ## Running

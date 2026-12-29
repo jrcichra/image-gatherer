@@ -52,20 +52,6 @@ func matchesAnIgnoredRegex(tag string, regexes []*regexp.Regexp) bool {
 	return false
 }
 
-// targetPlatform returns the platform an image should be verified against.
-// It defaults to a linux image matching this process's architecture (matching
-// the arch the cluster pods we schedule run on) and can be overridden with the
-// plugin option `platform` in the "os/arch" form.
-func targetPlatform(options map[string]string) v1.Platform {
-	arch := runtime.GOARCH
-	if p, ok := options["platform"]; ok && p != "" {
-		if os, arch, found := strings.Cut(p, "/"); found && os != "" {
-			return v1.Platform{OS: os, Architecture: arch}
-		}
-	}
-	return v1.Platform{OS: "linux", Architecture: arch}
-}
-
 func (s *Semver) GetTag(ctx context.Context, container string, options map[string]string) (string, error) {
 	ignoreRegexes, err := getIgnoreRegexes(options["ignore_regexes"])
 	if err != nil {
@@ -97,7 +83,9 @@ func (s *Semver) GetTag(ctx context.Context, container string, options map[strin
 	// but its manifest is not (yet) valid.
 	sort.Slice(versions, func(i, j int) bool { return versions[i].version.GT(versions[j].version) })
 
-	platform := targetPlatform(options)
+	// Verify against linux on this process's architecture: that is the arch the
+	// cluster pods we schedule run on.
+	platform := v1.Platform{OS: "linux", Architecture: runtime.GOARCH}
 	var lastErr error
 	for _, v := range versions {
 		err := r.VerifyPull(ctx, v.tag, platform)

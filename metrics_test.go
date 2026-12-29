@@ -37,29 +37,11 @@ func TestMetricsRunAndEndpoint(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	addr, err := m.startServer(ctx, "127.0.0.1:0")
-	if err != nil {
-		t.Fatalf("startServer failed: %v", err)
-	}
-
 	if err := run(ctx, c, 2, m, newRunState()); err != nil {
 		t.Fatalf("run failed: %v", err)
 	}
 
-	resp, err := (&http.Client{Timeout: 10 * time.Second}).Get(fmt.Sprintf("http://%s/metrics", addr.String()))
-	if err != nil {
-		t.Fatalf("GET /metrics failed: %v", err)
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("status = %d, want 200", resp.StatusCode)
-	}
-	bodyBytes, err := io.ReadAll(resp.Body)
-	if err != nil {
-		t.Fatalf("read body failed: %v", err)
-	}
-	body := string(bodyBytes)
+	body := scrapeMetrics(t, m)
 
 	for _, want := range []string{
 		// bad-plugin fails to resolve, so the run is partial, not success.
@@ -91,6 +73,9 @@ func scrapeMetrics(t *testing.T, m *metrics) string {
 		t.Fatalf("GET /metrics failed: %v", err)
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("status = %d, want 200", resp.StatusCode)
+	}
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
 		t.Fatalf("read body failed: %v", err)

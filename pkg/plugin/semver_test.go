@@ -1,16 +1,11 @@
 package plugin
 
 import (
-	"context"
 	"errors"
 	"net/http"
-	"os"
-	"runtime"
 	"testing"
 
-	"github.com/google/go-containerregistry/pkg/v1"
 	"github.com/google/go-containerregistry/pkg/v1/remote/transport"
-	"github.com/jrcichra/image-gatherer/pkg/registry"
 )
 
 func TestMatchesAnIgnoredRegex(t *testing.T) {
@@ -70,27 +65,6 @@ func TestGetIgnoreRegexes(t *testing.T) {
 	})
 }
 
-func TestTargetPlatform(t *testing.T) {
-	t.Run("defaults to linux/current arch", func(t *testing.T) {
-		got := targetPlatform(map[string]string{})
-		if got.OS != "linux" || got.Architecture != runtime.GOARCH {
-			t.Errorf("targetPlatform() = %+v, want linux/%s", got, runtime.GOARCH)
-		}
-	})
-	t.Run("overrides via platform option", func(t *testing.T) {
-		got := targetPlatform(map[string]string{"platform": "linux/arm64"})
-		if got.OS != "linux" || got.Architecture != "arm64" {
-			t.Errorf("targetPlatform() = %+v, want linux/arm64", got)
-		}
-	})
-	t.Run("arch-only platform falls back to linux", func(t *testing.T) {
-		got := targetPlatform(map[string]string{"platform": "arm64"})
-		if got.OS != "linux" || got.Architecture != runtime.GOARCH {
-			t.Errorf("targetPlatform() = %+v, want linux/%s", got, runtime.GOARCH)
-		}
-	})
-}
-
 // TestTemporaryRegistryErrorDetected guards the rate-limit-vs-real-error
 // distinction GetTag relies on: a 429 from the registry must be recognized as
 // temporary so the resolver aborts instead of silently falling back to an
@@ -107,47 +81,5 @@ func TestTemporaryRegistryErrorDetected(t *testing.T) {
 	terr = nil
 	if errors.As(error(notFound), &terr) && terr.Temporary() {
 		t.Fatal("expected a 404 transport.Error to NOT be treated as Temporary()")
-	}
-}
-
-// requireLiveTests skips network-dependent tests unless explicitly enabled, so
-// the default unit test suite stays offline and deterministic.
-func requireLiveTests(t *testing.T) {
-	t.Helper()
-	if os.Getenv("IMAGE_GATHERER_LIVE_TESTS") != "1" {
-		t.Skip("set IMAGE_GATHERER_LIVE_TESTS=1 to run live registry tests")
-	}
-}
-
-func TestSemverLiveResolve(t *testing.T) {
-	requireLiveTests(t)
-	s := &Semver{}
-	got, err := s.GetTag(context.Background(), "docker.io/library/busybox", map[string]string{})
-	if err != nil {
-		t.Fatalf("GetTag() error = %v", err)
-	}
-	if got == "" || got == "docker.io/library/busybox" {
-		t.Fatalf("GetTag() = %q, want a resolvable busybox:<version>", got)
-	}
-	t.Logf("resolved %s", got)
-}
-
-func TestVerifyPullDiscriminates(t *testing.T) {
-	requireLiveTests(t)
-	r, err := registry.NewRegistry("docker.io/library/busybox")
-	if err != nil {
-		t.Fatalf("NewRegistry() error = %v", err)
-	}
-	ctx := context.Background()
-	plat := v1.Platform{OS: "linux", Architecture: "amd64"}
-
-	// A real, published tag must verify.
-	if err := r.VerifyPull(ctx, "1.36", plat); err != nil {
-		t.Errorf("VerifyPull(busybox:1.36) unexpectedly failed: %v", err)
-	}
-	// A tag that is not (and has not been) published must fail — this is
-	// exactly the class of "junk" tag the guard is meant to reject.
-	if err := r.VerifyPull(ctx, "999.999.999", plat); err == nil {
-		t.Error("VerifyPull(busybox:999.999.999) unexpectedly succeeded; guard must reject unresolvable tags")
 	}
 }

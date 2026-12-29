@@ -10,8 +10,8 @@ import (
 )
 
 type Registry struct {
-	Repo name.Repository
-	Auth authn.Authenticator
+	repo name.Repository
+	auth authn.Authenticator
 }
 
 func NewRegistry(repository string) (*Registry, error) {
@@ -25,13 +25,13 @@ func NewRegistry(repository string) (*Registry, error) {
 		return nil, err
 	}
 	return &Registry{
-		Repo: repo,
-		Auth: auth,
+		repo: repo,
+		auth: auth,
 	}, nil
 }
 
 func (r *Registry) GetAllTags(ctx context.Context) ([]string, error) {
-	tags, err := remote.List(r.Repo, remote.WithAuth(r.Auth), remote.WithContext(ctx))
+	tags, err := remote.List(r.repo, remote.WithAuth(r.auth), remote.WithContext(ctx))
 	if err != nil {
 		return nil, err
 	}
@@ -44,10 +44,10 @@ func (r *Registry) GetAllTags(ctx context.Context) ([]string, error) {
 // means the tag is currently unresolvable for that platform — for example a
 // partial or in-flight push where the tag is listed but its manifest is broken.
 func (r *Registry) VerifyPull(ctx context.Context, tag string, platform v1.Platform) error {
-	ref := r.Repo.Tag(tag)
+	ref := r.repo.Tag(tag)
 	img, err := remote.Image(
 		ref,
-		remote.WithAuth(r.Auth),
+		remote.WithAuth(r.auth),
 		remote.WithPlatform(platform),
 		remote.WithContext(ctx),
 	)

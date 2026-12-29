@@ -237,13 +237,9 @@ func run(ctx context.Context, c config.Config, concurrency int, m *metrics, st *
 			m.containersResolved.WithLabelValues(name, entry.PluginName, "skipped").Inc()
 			continue
 		}
-		interval, err := resolveInterval(entry)
-		if err != nil {
-			// validateConfig rejects invalid values at startup, so this only
-			// fires for direct run() callers. Fail open: resolve every run.
-			slog.Warn("invalid resolve_interval, resolving every run", "name", name, "err", err)
-			interval = 0
-		}
+		// validateConfig rejects malformed values at startup, so a parse error
+		// here is unreachable; fail open and resolve every run.
+		interval, _ := resolveInterval(entry)
 		if !st.mayTry(name, interval, now) {
 			slog.Debug("resolve_interval not elapsed, skipping", "name", name, "interval", interval.String())
 			m.containersResolved.WithLabelValues(name, entry.PluginName, "skipped").Inc()

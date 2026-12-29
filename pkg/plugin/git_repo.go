@@ -25,14 +25,13 @@ type GitRepo struct {
 
 var _ OutputPlugin = &GitRepo{}
 
-func (g *GitRepo) Open(ctx context.Context, options map[string]string) error {
+func (g *GitRepo) Open(ctx context.Context, options map[string]string) (err error) {
 	url := options["url"]
 	branch := options["branch"]
 	g.filename = options["filename"]
 	username, _ := os.LookupEnv(options["username_env"])
 	password, _ := os.LookupEnv(options["password_env"])
 
-	var err error
 	g.auth, err = buildAuth(username, password, options["ssh"], options["ssh_key_path"])
 	if err != nil {
 		return err
@@ -42,6 +41,12 @@ func (g *GitRepo) Open(ctx context.Context, options map[string]string) error {
 	if err != nil {
 		return err
 	}
+	// Anything failing after the clone dir exists would otherwise leak it.
+	defer func() {
+		if err != nil {
+			removeTempDir(g.tempDir)
+		}
+	}()
 
 	fullBranchName := fmt.Sprintf("refs/heads/%s", branch)
 	g.repo, err = git.PlainCloneContext(ctx, g.tempDir, false, &git.CloneOptions{
@@ -52,48 +57,27 @@ func (g *GitRepo) Open(ctx context.Context, options map[string]string) error {
 		Depth:         1,
 	})
 	if err != nil {
-		removeTempDir(g.tempDir)
 		return err
 	}
 
 	existing, err := os.ReadFile(filepath.Join(g.tempDir, g.filename))
-	if err != nil && !os.IsNotExist(err) {
-		removeTempDir(g.tempDir)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil // no previous output to carry over
+		}
 		return err
 	}
-	if err == nil {
-		if err := yaml.Unmarshal(existing, &g.State); err != nil {
-			removeTempDir(g.tempDir)
-			return err
-		}
-	}
-	return nil
+	return yaml.Unmarshal(existing, &g.State)
 }
 
-func (g *GitRepo) Close(ctx context.Context, options map[string]string) error {
+func (g *GitRepo) Close(ctx context.Context, _ map[string]string) error {
 	defer removeTempDir(g.tempDir)
-
-	authorName := options["commit_author_name"]
-	if authorName == "" {
-		authorName = "Image Gatherer"
-	}
-	authorEmail := options["commit_author_email"]
-	if authorEmail == "" {
-		authorEmail = "imagegatherer@jrcichra.dev"
-	}
-
-	fullPath := filepath.Join(g.tempDir, g.filename)
-	file, err := os.Create(fullPath)
-	if err != nil {
-		return err
-	}
-	defer file.Close()
 
 	content, err := g.Marshal()
 	if err != nil {
 		return err
 	}
-	if _, err := file.Write(content); err != nil {
+	if err := os.WriteFile(filepath.Join(g.tempDir, g.filename), content, 0644); err != nil {
 		return err
 	}
 
@@ -114,8 +98,8 @@ func (g *GitRepo) Close(ctx context.Context, options map[string]string) error {
 	}
 	_, err = w.Commit(fmt.Sprintf("chore: update %s", g.filename), &git.CommitOptions{
 		Author: &object.Signature{
-			Name:  authorName,
-			Email: authorEmail,
+			Name:  "Image Gatherer",
+			Email: "imagegatherer@jrcichra.dev",
 			When:  time.Now(),
 		},
 		AllowEmptyCommits: false,
