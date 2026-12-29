@@ -30,9 +30,12 @@ func newMetrics() *metrics {
 			Help: "Total number of gather runs by status.",
 		}, []string{"status"}),
 		runDurationSeconds: prometheus.NewHistogram(prometheus.HistogramOpts{
-			Name:    "image_gatherer_run_duration_seconds",
-			Help:    "Duration of gather runs in seconds.",
-			Buckets: prometheus.DefBuckets,
+			Name: "image_gatherer_run_duration_seconds",
+			Help: "Duration of gather runs in seconds.",
+			// DefBuckets top out at 10s; runs resolve dozens of containers
+			// (registry listings, git fetches) and routinely take longer,
+			// which would collapse everything into +Inf.
+			Buckets: []float64{0.5, 1, 2.5, 5, 10, 30, 60, 120, 300, 600},
 		}),
 		lastRunTimestamp: prometheus.NewGauge(prometheus.GaugeOpts{
 			Name: "image_gatherer_last_run_timestamp_seconds",

@@ -11,6 +11,7 @@ import (
 	"os/signal"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -185,14 +186,22 @@ func resolveInterval(entry config.Container) (time.Duration, error) {
 
 func run(ctx context.Context, c config.Config, concurrency int, m *metrics, st *runState) (runErr error) {
 	start := time.Now()
+	// Per-run count of container resolution failures; drives the
+	// success/partial/error status of the run counter below.
+	var containerFailures atomic.Int64
 	if m != nil {
 		m.containersConfigured.Set(float64(len(c.Containers)))
 		defer func() {
 			m.runDurationSeconds.Observe(time.Since(start).Seconds())
 			m.lastRunTimestamp.SetToCurrentTime()
-			if runErr != nil {
+			switch {
+			case runErr != nil:
 				m.runsTotal.WithLabelValues("error").Inc()
-			} else {
+			case containerFailures.Load() > 0:
+				// Run completed, but some containers failed to resolve and
+				// their previous pins carried over.
+				m.runsTotal.WithLabelValues("partial").Inc()
+			default:
 				m.runsTotal.WithLabelValues("success").Inc()
 			}
 		}()
@@ -257,6 +266,7 @@ func run(ctx context.Context, c config.Config, concurrency int, m *metrics, st *
 			p, err := plugin.NewInputPlugin(entry.PluginName, entry.Options)
 			if err != nil {
 				slog.Error("failed to create input plugin, skipping", "name", name, "err", err)
+				containerFailures.Add(1)
 				if m != nil {
 					m.containersResolved.WithLabelValues(name, entry.PluginName, "error").Inc()
 				}
@@ -265,6 +275,7 @@ func run(ctx context.Context, c config.Config, concurrency int, m *metrics, st *
 			tag, err := p.GetTag(ctx, entry.Name, entry.Options)
 			if err != nil {
 				slog.Error("failed to resolve tag, skipping", "name", name, "err", err)
+				containerFailures.Add(1)
 				var terr *transport.Error
 				if errors.As(err, &terr) && terr.Temporary() {
 					st.noteTempError(reg, time.Now())

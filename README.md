@@ -142,7 +142,7 @@ output:
 
 Prometheus metrics are served at `/metrics` on `-metrics-addr` (default `:9090`, disable with `-metrics-addr ""`):
 
-- `image_gatherer_runs_total{status}` — total gather runs (`success` / `error`)
+- `image_gatherer_runs_total{status}` — total gather runs (`success` / `partial` / `error`): `partial` means the run completed but at least one container failed to resolve (its previous pin carried over); `error` means the run itself failed
 - `image_gatherer_run_duration_seconds` — histogram of run duration in seconds
 - `image_gatherer_last_run_timestamp_seconds` — Unix timestamp of the last completed run
 - `image_gatherer_containers_configured` — number of configured containers

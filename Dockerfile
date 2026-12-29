@@ -9,4 +9,7 @@ ARG TARGETARCH
 WORKDIR /image-gatherer
 COPY bin/image-gatherer-${TARGETARCH} /image-gatherer/image-gatherer
 
+# Metrics endpoint (-metrics-addr, default :9090)
+EXPOSE 9090
+
 ENTRYPOINT ["/image-gatherer/image-gatherer"]

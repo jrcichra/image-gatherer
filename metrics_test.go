@@ -46,7 +46,7 @@ func TestMetricsRunAndEndpoint(t *testing.T) {
 		t.Fatalf("run failed: %v", err)
 	}
 
-	resp, err := http.Get(fmt.Sprintf("http://%s/metrics", addr.String()))
+	resp, err := (&http.Client{Timeout: 10 * time.Second}).Get(fmt.Sprintf("http://%s/metrics", addr.String()))
 	if err != nil {
 		t.Fatalf("GET /metrics failed: %v", err)
 	}
@@ -62,7 +62,8 @@ func TestMetricsRunAndEndpoint(t *testing.T) {
 	body := string(bodyBytes)
 
 	for _, want := range []string{
-		`image_gatherer_runs_total{status="success"} 1`,
+		// bad-plugin fails to resolve, so the run is partial, not success.
+		`image_gatherer_runs_total{status="partial"} 1`,
 		`image_gatherer_containers_configured 2`,
 		`image_gatherer_containers_resolved_total{container="pinned-app",plugin="semver",status="pinned"} 1`,
 		`image_gatherer_containers_resolved_total{container="bad-plugin",plugin="nonexistent",status="error"} 1`,
@@ -85,7 +86,7 @@ func scrapeMetrics(t *testing.T, m *metrics) string {
 	if err != nil {
 		t.Fatalf("startServer failed: %v", err)
 	}
-	resp, err := http.Get(fmt.Sprintf("http://%s/metrics", addr.String()))
+	resp, err := (&http.Client{Timeout: 10 * time.Second}).Get(fmt.Sprintf("http://%s/metrics", addr.String()))
 	if err != nil {
 		t.Fatalf("GET /metrics failed: %v", err)
 	}
@@ -95,6 +96,59 @@ func scrapeMetrics(t *testing.T, m *metrics) string {
 		t.Fatalf("read body failed: %v", err)
 	}
 	return string(body)
+}
+
+func TestRunStatusError(t *testing.T) {
+	c := config.Config{
+		Containers: map[string]config.Container{},
+		Output: config.Output{
+			PluginName: "nonexistent", // fails output plugin creation
+			Options:    map[string]string{"name": filepath.Join(t.TempDir(), "output.yaml")},
+		},
+	}
+
+	m := newMetrics()
+	if err := run(context.Background(), c, 1, m, newRunState()); err == nil {
+		t.Fatal("expected run to fail with an unknown output plugin")
+	}
+
+	body := scrapeMetrics(t, m)
+	want := `image_gatherer_runs_total{status="error"} 1`
+	if !strings.Contains(body, want) {
+		t.Errorf("metrics output missing %q\nfull output:\n%s", want, body)
+	}
+}
+
+func TestRunStatusSuccessAllPinned(t *testing.T) {
+	outFile := filepath.Join(t.TempDir(), "output.yaml")
+	c := config.Config{
+		Containers: map[string]config.Container{
+			"pinned-app": {
+				Name:       "docker.io/library/nginx",
+				PluginName: "semver",
+				Pin:        "1.27.0",
+			},
+		},
+		Output: config.Output{
+			PluginName: "file",
+			Options:    map[string]string{"name": outFile},
+		},
+	}
+
+	m := newMetrics()
+	if err := run(context.Background(), c, 1, m, newRunState()); err != nil {
+		t.Fatalf("run failed: %v", err)
+	}
+
+	body := scrapeMetrics(t, m)
+	for _, want := range []string{
+		`image_gatherer_runs_total{status="success"} 1`,
+		`image_gatherer_containers_resolved_total{container="pinned-app",plugin="semver",status="pinned"} 1`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("metrics output missing %q\nfull output:\n%s", want, body)
+		}
+	}
 }
 
 func TestResolveIntervalSkipsSecondRun(t *testing.T) {
