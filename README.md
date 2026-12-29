@@ -121,12 +121,22 @@ output:
 ## Running
 
 ```sh
-# With defaults (config.yaml, 5 minute interval, 8 concurrent resolutions)
+# With defaults (config.yaml, 5 minute interval, 8 concurrent resolutions, metrics on :9090)
 ./image-gatherer
 
-# Custom config, interval, and concurrency
-./image-gatherer -config /etc/image-gatherer/config.yaml -interval 10m -concurrency 4
+# Custom config, interval, concurrency, and metrics address (set -metrics-addr "" to disable)
+./image-gatherer -config /etc/image-gatherer/config.yaml -interval 10m -concurrency 4 -metrics-addr :9090
 ```
+
+## Prometheus metrics
+
+Prometheus metrics are served at `/metrics` on `-metrics-addr` (default `:9090`, disable with `-metrics-addr ""`):
+
+- `image_gatherer_runs_total{status}` — total gather runs (`success` / `error`)
+- `image_gatherer_run_duration_seconds` — histogram of run duration in seconds
+- `image_gatherer_last_run_timestamp_seconds` — Unix timestamp of the last completed run
+- `image_gatherer_containers_configured` — number of configured containers
+- `image_gatherer_containers_resolved_total{container,plugin,status}` — per-container resolution counts (`success` / `error` / `pinned`)
 
 `-concurrency` caps how many input plugins resolve at once. The `git` plugin
 holds a shallow clone in memory per resolution, so this bounds peak memory
