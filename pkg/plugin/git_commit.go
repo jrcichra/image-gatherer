@@ -36,7 +36,7 @@ func (g *GitCommit) GetTag(ctx context.Context, container string, options map[st
 	if err != nil {
 		return "", err
 	}
-	tags, err := r.GetAllTags(ctx, container)
+	tags, err := r.GetAllTags(ctx)
 	if err != nil {
 		return "", err
 	}

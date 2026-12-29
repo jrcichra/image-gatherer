@@ -38,7 +38,7 @@ func (g *GitRepo) Open(ctx context.Context, options map[string]string) error {
 		return err
 	}
 
-	g.tempDir, err = getTempDir()
+	g.tempDir, err = os.MkdirTemp("", "")
 	if err != nil {
 		return err
 	}

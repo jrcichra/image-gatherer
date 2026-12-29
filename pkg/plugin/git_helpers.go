@@ -13,10 +13,6 @@ import (
 	"github.com/go-git/go-git/v5/plumbing/transport/ssh"
 )
 
-func getTempDir() (string, error) {
-	return os.MkdirTemp("", "")
-}
-
 func removeTempDir(path string) {
 	if err := os.RemoveAll(path); err != nil {
 		slog.Error("failed to remove temp dir", "path", path, "err", err)

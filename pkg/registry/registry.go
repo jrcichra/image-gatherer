@@ -30,7 +30,7 @@ func NewRegistry(repository string) (*Registry, error) {
 	}, nil
 }
 
-func (r *Registry) GetAllTags(ctx context.Context, repository string) ([]string, error) {
+func (r *Registry) GetAllTags(ctx context.Context) ([]string, error) {
 	tags, err := remote.List(r.Repo, remote.WithAuth(r.Auth), remote.WithContext(ctx))
 	if err != nil {
 		return nil, err

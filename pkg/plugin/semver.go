@@ -52,19 +52,6 @@ func matchesAnIgnoredRegex(tag string, regexes []*regexp.Regexp) bool {
 	return false
 }
 
-func findLatestVersion(versions []Version) (Version, error) {
-	if len(versions) == 0 {
-		return Version{}, fmt.Errorf("no valid semver tags found")
-	}
-	latest := versions[0]
-	for _, v := range versions[1:] {
-		if v.version.GT(latest.version) {
-			latest = v
-		}
-	}
-	return latest, nil
-}
-
 // targetPlatform returns the platform an image should be verified against.
 // It defaults to a linux image matching this process's architecture (matching
 // the arch the cluster pods we schedule run on) and can be overridden with the
@@ -88,7 +75,7 @@ func (s *Semver) GetTag(ctx context.Context, container string, options map[strin
 	if err != nil {
 		return "", err
 	}
-	tags, err := r.GetAllTags(ctx, container)
+	tags, err := r.GetAllTags(ctx)
 	if err != nil {
 		return "", err
 	}

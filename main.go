@@ -189,23 +189,21 @@ func run(ctx context.Context, c config.Config, concurrency int, m *metrics, st *
 	// Per-run count of container resolution failures; drives the
 	// success/partial/error status of the run counter below.
 	var containerFailures atomic.Int64
-	if m != nil {
-		m.containersConfigured.Set(float64(len(c.Containers)))
-		defer func() {
-			m.runDurationSeconds.Observe(time.Since(start).Seconds())
-			m.lastRunTimestamp.SetToCurrentTime()
-			switch {
-			case runErr != nil:
-				m.runsTotal.WithLabelValues("error").Inc()
-			case containerFailures.Load() > 0:
-				// Run completed, but some containers failed to resolve and
-				// their previous pins carried over.
-				m.runsTotal.WithLabelValues("partial").Inc()
-			default:
-				m.runsTotal.WithLabelValues("success").Inc()
-			}
-		}()
-	}
+	m.containersConfigured.Set(float64(len(c.Containers)))
+	defer func() {
+		m.runDurationSeconds.Observe(time.Since(start).Seconds())
+		m.lastRunTimestamp.SetToCurrentTime()
+		switch {
+		case runErr != nil:
+			m.runsTotal.WithLabelValues("error").Inc()
+		case containerFailures.Load() > 0:
+			// Run completed, but some containers failed to resolve and
+			// their previous pins carried over.
+			m.runsTotal.WithLabelValues("partial").Inc()
+		default:
+			m.runsTotal.WithLabelValues("success").Inc()
+		}
+	}()
 
 	outp, err := plugin.NewOutputPlugin(c.Output.PluginName, c.Output.Options)
 	if err != nil {
@@ -229,18 +227,14 @@ func run(ctx context.Context, c config.Config, concurrency int, m *metrics, st *
 			}
 			// pins always override whatever was loaded from the previous output
 			outp.Add(name, fmt.Sprintf("%s%s%s", entry.Name, separator, entry.Pin))
-			if m != nil {
-				m.containersResolved.WithLabelValues(name, entry.PluginName, "pinned").Inc()
-			}
+			m.containersResolved.WithLabelValues(name, entry.PluginName, "pinned").Inc()
 			continue
 		}
 		now := time.Now()
 		reg := registryKey(entry)
 		if st.cooled(reg, now) {
 			slog.Debug("registry cooling down after temporary error, skipping", "name", name, "registry", reg)
-			if m != nil {
-				m.containersResolved.WithLabelValues(name, entry.PluginName, "skipped").Inc()
-			}
+			m.containersResolved.WithLabelValues(name, entry.PluginName, "skipped").Inc()
 			continue
 		}
 		interval, err := resolveInterval(entry)
@@ -252,9 +246,7 @@ func run(ctx context.Context, c config.Config, concurrency int, m *metrics, st *
 		}
 		if !st.mayTry(name, interval, now) {
 			slog.Debug("resolve_interval not elapsed, skipping", "name", name, "interval", interval.String())
-			if m != nil {
-				m.containersResolved.WithLabelValues(name, entry.PluginName, "skipped").Inc()
-			}
+			m.containersResolved.WithLabelValues(name, entry.PluginName, "skipped").Inc()
 			continue
 		}
 		st.markAttempt(name, now)
@@ -267,9 +259,7 @@ func run(ctx context.Context, c config.Config, concurrency int, m *metrics, st *
 			if err != nil {
 				slog.Error("failed to create input plugin, skipping", "name", name, "err", err)
 				containerFailures.Add(1)
-				if m != nil {
-					m.containersResolved.WithLabelValues(name, entry.PluginName, "error").Inc()
-				}
+				m.containersResolved.WithLabelValues(name, entry.PluginName, "error").Inc()
 				return
 			}
 			tag, err := p.GetTag(ctx, entry.Name, entry.Options)
@@ -281,17 +271,13 @@ func run(ctx context.Context, c config.Config, concurrency int, m *metrics, st *
 					st.noteTempError(reg, time.Now())
 					slog.Warn("temporary registry error, cooling down registry", "name", name, "registry", reg, "cooldown", registryCooldown.String())
 				}
-				if m != nil {
-					m.containersResolved.WithLabelValues(name, entry.PluginName, "error").Inc()
-				}
+				m.containersResolved.WithLabelValues(name, entry.PluginName, "error").Inc()
 				return
 			}
 			slog.Info("resolved tag", "name", name, "tag", tag)
 			st.noteSuccess(reg)
 			outp.Add(name, tag)
-			if m != nil {
-				m.containersResolved.WithLabelValues(name, entry.PluginName, "success").Inc()
-			}
+			m.containersResolved.WithLabelValues(name, entry.PluginName, "success").Inc()
 		}()
 	}
 	wg.Wait()

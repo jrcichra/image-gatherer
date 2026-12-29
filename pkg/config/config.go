@@ -24,20 +24,13 @@ type Config struct {
 	Output     Output               `yaml:"output"`
 }
 
-func LoadConfig(path string) (Config, error) {
+// LoadConfigOrDie reads and parses the YAML config file, exiting on error.
+func LoadConfigOrDie(path string) Config {
 	var c Config
 	buf, err := os.ReadFile(path)
-	if err != nil {
-		return c, err
+	if err == nil {
+		err = yaml.Unmarshal(buf, &c)
 	}
-	if err := yaml.Unmarshal(buf, &c); err != nil {
-		return c, err
-	}
-	return c, nil
-}
-
-func LoadConfigOrDie(path string) Config {
-	c, err := LoadConfig(path)
 	if err != nil {
 		slog.Error("failed to load config", "path", path, "err", err)
 		os.Exit(1)

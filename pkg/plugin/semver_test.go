@@ -8,58 +8,10 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/blang/semver"
 	"github.com/google/go-containerregistry/pkg/v1"
 	"github.com/google/go-containerregistry/pkg/v1/remote/transport"
 	"github.com/jrcichra/image-gatherer/pkg/registry"
 )
-
-func TestFindLatestVersion(t *testing.T) {
-	tests := []struct {
-		name     string
-		versions []Version
-		wantTag  string
-		wantErr  bool
-	}{
-		{
-			name:    "empty returns error",
-			wantErr: true,
-		},
-		{
-			name:     "single version",
-			versions: []Version{{version: semver.MustParse("1.0.0"), tag: "1.0.0"}},
-			wantTag:  "1.0.0",
-		},
-		{
-			name: "picks latest",
-			versions: []Version{
-				{version: semver.MustParse("1.0.0"), tag: "1.0.0"},
-				{version: semver.MustParse("2.0.0"), tag: "2.0.0"},
-				{version: semver.MustParse("1.5.0"), tag: "1.5.0"},
-			},
-			wantTag: "2.0.0",
-		},
-		{
-			name: "stable beats same pre-release",
-			versions: []Version{
-				{version: semver.MustParse("1.0.0-rc1"), tag: "1.0.0-rc1"},
-				{version: semver.MustParse("1.0.0"), tag: "1.0.0"},
-			},
-			wantTag: "1.0.0",
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got, err := findLatestVersion(tt.versions)
-			if (err != nil) != tt.wantErr {
-				t.Fatalf("findLatestVersion() error = %v, wantErr %v", err, tt.wantErr)
-			}
-			if !tt.wantErr && got.tag != tt.wantTag {
-				t.Errorf("findLatestVersion() tag = %q, want %q", got.tag, tt.wantTag)
-			}
-		})
-	}
-}
 
 func TestMatchesAnIgnoredRegex(t *testing.T) {
 	tests := []struct {
