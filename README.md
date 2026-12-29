@@ -37,6 +37,16 @@ output:
     <key>: <value>
 ```
 
+One container option is recognized by image-gatherer itself rather than the
+plugin:
+
+- `resolve_interval` — override the global `-interval` for this container:
+  resolve at most once per interval, keeping the previously resolved value
+  until the next due run. Useful for registries with strict rate limits
+  (e.g. anonymous Docker Hub): `options: {resolve_interval: 1h}`. Separately,
+  after a temporary (rate-limit) error from a registry, that registry is left
+  alone for 10 minutes; containers in it are counted as `skipped` until then.
+
 ### Semver input options
 
 | Option | Description |
@@ -136,7 +146,7 @@ Prometheus metrics are served at `/metrics` on `-metrics-addr` (default `:9090`,
 - `image_gatherer_run_duration_seconds` — histogram of run duration in seconds
 - `image_gatherer_last_run_timestamp_seconds` — Unix timestamp of the last completed run
 - `image_gatherer_containers_configured` — number of configured containers
-- `image_gatherer_containers_resolved_total{container,plugin,status}` — per-container resolution counts (`success` / `error` / `pinned`)
+- `image_gatherer_containers_resolved_total{container,plugin,status}` — per-container resolution counts (`success` / `error` / `pinned` / `skipped`)
 
 `-concurrency` caps how many input plugins resolve at once. The `git` plugin
 holds a shallow clone in memory per resolution, so this bounds peak memory
